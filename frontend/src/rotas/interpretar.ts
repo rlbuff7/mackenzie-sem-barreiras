@@ -4,6 +4,8 @@
  * vira linha no mapa: vira a mensagem "Não encontrei um caminho seguro".
  */
 import type {
+  CurvaDaInstrucao,
+  Instrucao,
   MotivoDeErro,
   Perfil,
   PontoInteresse,
@@ -57,6 +59,8 @@ export function montarRequisicaoDeRota(pedido: PedidoDeRota): RequisicaoHttp {
   };
 }
 
+const CURVAS: readonly CurvaDaInstrucao[] = ["direita", "esquerda", "leve_direita", "leve_esquerda", "retorno", "escada"];
+
 type Dicionario = Record<string, unknown>;
 
 function ehDicionario(v: unknown): v is Dicionario {
@@ -101,10 +105,15 @@ export function lerRota(corpo: unknown): RotaResposta | null {
   if (!numeroFinito(corpo.distancia_m) || corpo.distancia_m < 0) return null;
   if (typeof corpo.rotulo !== "string" || typeof corpo.aviso_seguranca !== "string") return null;
   if (!Array.isArray(corpo.instrucoes) || corpo.instrucoes.length === 0) return null;
-  const instrucoes = [];
+  const instrucoes: Instrucao[] = [];
   for (const i of corpo.instrucoes) {
     if (!ehDicionario(i) || typeof i.texto !== "string" || i.texto.trim() === "") return null;
-    instrucoes.push({ ordem: numeroFinito(i.ordem) ? i.ordem : instrucoes.length + 1, texto: i.texto });
+    const item: Instrucao = { ordem: numeroFinito(i.ordem) ? i.ordem : instrucoes.length + 1, texto: i.texto };
+    // inicio_m e curva são opcionais (respostas antigas não trazem): valor torto é descartado, nunca inventado.
+    if (numeroFinito(i.inicio_m) && i.inicio_m >= 0) item.inicio_m = i.inicio_m;
+    if (i.curva === null) item.curva = null;
+    else if (typeof i.curva === "string" && (CURVAS as readonly string[]).includes(i.curva)) item.curva = i.curva as CurvaDaInstrucao;
+    instrucoes.push(item);
   }
   instrucoes.sort((a, b) => a.ordem - b.ordem);
   const avisos = Array.isArray(corpo.avisos)

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { planejarFalas } from "./simulacao.ts";
 import {
   BBOX_CAMPUS,
   MENSAGEM_REDE,
@@ -189,4 +190,59 @@ test("perfis: são quatro, nesta ordem, e o nome antigo deficiencia_visual é li
   assert.equal(normalizarPerfil(undefined), "sem_restricao");
   const r = interpretarRespostaDeRota(200, ROTA_NOME_ANTIGO_200);
   assert.ok(r.tipo === "ok" && r.rota.perfil === "cegueira");
+});
+
+const ROTA_COM_CURVAS = {
+  ...ROTA_200,
+  distancia_m: 100,
+  instrucoes: [
+    { ordem: 1, texto: "Siga pelo caminho por cerca de 60 metros.", inicio_m: 0, curva: "direita" },
+    { ordem: 2, texto: "Siga por cerca de 40 metros.", inicio_m: 60, curva: null },
+    { ordem: 3, texto: "Você chegou.", inicio_m: 100, curva: null },
+  ],
+};
+
+test("instruções preservam inicio_m e curva da API (a simulação precisa deles)", () => {
+  const r = interpretarRespostaDeRota(200, ROTA_COM_CURVAS);
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.rota.instrucoes.map((i) => i.inicio_m), [0, 60, 100]);
+  assert.deepEqual(r.rota.instrucoes.map((i) => i.curva), ["direita", null, null]);
+});
+
+test("resposta antiga (sem inicio_m/curva) continua válida e não ganha campos inventados", () => {
+  const r = interpretarRespostaDeRota(200, ROTA_200);
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  for (const i of r.rota.instrucoes) {
+    assert.equal("inicio_m" in i, false);
+    assert.equal("curva" in i, false);
+  }
+});
+
+test("inicio_m torto ou curva desconhecida são descartados em vez de enganar a simulação", () => {
+  const corpo = { ...ROTA_200, instrucoes: [
+    { ordem: 1, texto: "A", inicio_m: "x", curva: "voltinha" },
+    { ordem: 2, texto: "B", inicio_m: -5, curva: "escada" },
+    { ordem: 3, texto: "C", inicio_m: Infinity },
+  ] };
+  const r = interpretarRespostaDeRota(200, corpo);
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  assert.deepEqual(r.rota.instrucoes.map((i) => i.inicio_m), [undefined, undefined, undefined]);
+  assert.deepEqual(r.rota.instrucoes.map((i) => i.curva), [undefined, "escada", undefined]);
+});
+
+test("a simulação, alimentada pela rota interpretada, avisa a curva no metro certo e vibra", () => {
+  const r = interpretarRespostaDeRota(200, ROTA_COM_CURVAS);
+  assert.equal(r.tipo, "ok");
+  if (r.tipo !== "ok") return;
+  const eventos = planejarFalas(r.rota.instrucoes, 100, 5);
+  const aviso = eventos.find((e) => e.chave === "a:0")!;
+  assert.ok(aviso, "aviso 'Em N metros, vire...' existe");
+  assert.match(aviso.texto, /metros?, vire/i);
+  assert.ok(aviso.m < 60 && aviso.m >= 0, `aviso antes da curva (m=${aviso.m})`);
+  const agora = eventos.find((e) => e.chave === "c:0")!;
+  assert.equal(agora.m, 60, "a curva é no metro 60, não no meio do trajeto");
+  assert.ok(agora.vibrar.length > 0);
 });
