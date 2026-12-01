@@ -175,3 +175,9 @@ test("voz ligada: fala e NÃO escreve nas regiões aria-live (só cai na região
   assert.match(dizer, /\} else \{\s*naRegiao\(\);/);
   assert.equal((dizer.match(/anunciarUrgente\(|anunciarPolido\(/g) ?? []).length, 2, "só dentro de naRegiao");
 });
+
+test("a tela limpa a caixa de alerta ao chegar (alertaDeveSerLimpo ligado a limparAlertaUrgente)", () => {
+  const tela = codigo.get("../inicio/orientacao-tela.ts")!;
+  assert.match(tela, /alertaDeveSerLimpo\(a\)[^\n]*limparAlertaUrgente\(\)/);
+  assert.match(tela, /textoDaUltimaMensagem\(a,/);
+});

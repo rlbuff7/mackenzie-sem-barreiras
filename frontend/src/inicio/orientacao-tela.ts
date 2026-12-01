@@ -25,6 +25,8 @@ import {
   ROTULO_AGUARDANDO,
   ROTULO_PARADA,
   ROTULOS,
+  alertaDeveSerLimpo,
+  textoDaUltimaMensagem,
   apresentacaoSemGps,
   dentroDoCampus,
   interpretarResposta,
@@ -123,9 +125,17 @@ export function iniciarOrientacaoAoVivo(deps: DependenciasAoVivo): void {
     }, 60);
   }
 
+  let timerUrgente: number | null = null;
+  function limparAlertaUrgente(): void {
+    if (timerUrgente !== null) window.clearTimeout(timerUrgente);
+    timerUrgente = null;
+    regiaoUrgente.textContent = "";
+  }
+
   function anunciarUrgente(texto: string): void {
     regiaoUrgente.textContent = "";
-    window.setTimeout(() => {
+    if (timerUrgente !== null) window.clearTimeout(timerUrgente);
+    timerUrgente = window.setTimeout(() => {
       regiaoUrgente.textContent = texto;
     }, 60);
   }
@@ -148,7 +158,7 @@ export function iniciarOrientacaoAoVivo(deps: DependenciasAoVivo): void {
     rotuloEstado.textContent = a ? a.rotulo : vazio === "parada" ? ROTULO_PARADA.rotulo : ROTULO_AGUARDANDO;
     distancia.textContent = a?.distanciaTexto ?? "";
     distancia.hidden = !a?.distanciaTexto;
-    if (a?.mensagem) ultimaMensagem.textContent = a.mensagem.texto;
+    if (a) ultimaMensagem.textContent = textoDaUltimaMensagem(a, ultimaMensagem.textContent ?? "");
   }
 
   /**
@@ -234,6 +244,7 @@ export function iniciarOrientacaoAoVivo(deps: DependenciasAoVivo): void {
     desenhar(a);
     if (a.mensagem) recentes.registrar(a.mensagem.chave, Date.now());
     dizer(a);
+    if (alertaDeveSerLimpo(a) && !a.urgente) limparAlertaUrgente(); // chegou: não deixa "Não sei onde você está" na caixa
     if (a.chegou) {
       encerrarRecursos(false);
       mostrarStatus(`${TEXTO_ENCERRADA}: você chegou. Toque em Parar orientação para voltar.`);

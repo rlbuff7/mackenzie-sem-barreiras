@@ -10,7 +10,9 @@ import {
   TEXTO_SEM_CONEXAO,
   TITULO_AO_VIVO,
   VIBRACAO_ALTA,
+  alertaDeveSerLimpo,
   apresentacaoSemGps,
+  textoDaUltimaMensagem,
   dentroDoCampus,
   interpretarResposta,
   lerResposta,
@@ -175,4 +177,20 @@ test("mapa: só acompanha a pessoa dentro do campus (fora, os blocos do mapa nã
   assert.equal(dentroDoCampus(-23.5475, -46.7), false);
   assert.equal(dentroDoCampus(NaN, -46.65), false);
   assert.equal(LIMITE_MAPA_CAMPUS.length, 4);
+});
+
+test("chegou: a caixa de alerta não guarda o aviso velho (limpa), mesmo sem mensagem na resposta", () => {
+  const velho = lerResposta(ok("precisao_insuficiente", msg("sem_posicao", "Não sei onde você está agora. Fique parado por alguns segundos.", "alta")))!;
+  assert.equal(alertaDeveSerLimpo(velho), false, "sem GPS: o alerta fica");
+  const chegou = lerResposta(ok("chegou", null))!;
+  assert.equal(alertaDeveSerLimpo(chegou), true);
+  assert.equal(alertaDeveSerLimpo(lerResposta(ok("chegou", msg("chegada", "Você chegou.", "media")))!), true);
+  assert.equal(alertaDeveSerLimpo(lerResposta(ok("na_rota", null))!), false);
+});
+
+test("última mensagem: na chegada vira o texto de chegada; sem mensagem nova, mantém a anterior", () => {
+  const velha = "Não sei onde você está agora. Fique parado por alguns segundos.";
+  assert.equal(textoDaUltimaMensagem(lerResposta(ok("chegou", null))!, velha), "Você chegou. Orientação encerrada.");
+  assert.equal(textoDaUltimaMensagem(lerResposta(ok("na_rota", msg("curva_0", "Vire à direita.", "media")))!, velha), "Vire à direita.");
+  assert.equal(textoDaUltimaMensagem(lerResposta(ok("na_rota", null))!, velha), velha);
 });

@@ -130,6 +130,17 @@ export function lerResposta(corpo: unknown): Apresentacao | null {
   };
 }
 
+/** Na chegada a caixa de alerta (aria-live assertive) não pode guardar o aviso velho ("Não sei onde você está..."). */
+export function alertaDeveSerLimpo(a: Apresentacao): boolean {
+  return a.chegou;
+}
+
+/** Texto da "Última mensagem": na chegada, o texto de chegada; sem mensagem nova, mantém a anterior. */
+export function textoDaUltimaMensagem(a: Apresentacao, anterior: string): string {
+  if (a.chegou) return a.textoParaDizer;
+  return a.mensagem ? a.mensagem.texto : anterior;
+}
+
 /** Estado local quando o GPS some: só o rótulo, sem mensagem, sem distância, sem fala. */
 export function apresentacaoSemGps(): Apresentacao {
   return { estado: "precisao_insuficiente", ...ROTULOS.precisao_insuficiente, distanciaTexto: null, mensagem: null, urgente: false, vibrar: [], chegou: false, textoParaDizer: "" };
